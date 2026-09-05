@@ -7,22 +7,6 @@ import (
 	"github.com/spf13/pflag"
 )
 
-func TestParseDefaults(t *testing.T) {
-	cfg, err := Parse([]string{})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if cfg.Yes {
-		t.Error("expected dry-run by default")
-	}
-	if cfg.AgeDays != 30 {
-		t.Errorf("expected default age-days 30, got %d", cfg.AgeDays)
-	}
-	if len(cfg.Exclude) == 0 {
-		t.Error("expected default excludes")
-	}
-}
-
 func TestParseFlags(t *testing.T) {
 	cfg, err := Parse([]string{"--yes", "--age-days", "60", "--exclude", "main,foo/*"})
 	if err != nil {
@@ -60,6 +44,9 @@ func TestParseDefaultExcludes(t *testing.T) {
 	cfg, err := Parse([]string{})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.Yes {
+		t.Error("expected dry-run by default")
 	}
 	want := []string{"main", "master", "develop", "release/*"}
 	if len(cfg.Exclude) != len(want) {
@@ -145,7 +132,7 @@ func TestParseHelp(t *testing.T) {
 	}
 }
 
-func TestParseInvalidFlag(t *testing.T) {
+func TestParseUnknownFlag(t *testing.T) {
 	_, err := Parse([]string{"--unknown"})
 	if err == nil {
 		t.Fatal("expected error for unknown flag")
