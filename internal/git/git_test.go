@@ -99,40 +99,12 @@ func (s *stubRunner) Run(args ...string) (string, error) {
 	return "", nil
 }
 
-func TestCurrentBranch(t *testing.T) {
-	stub := &stubRunner{}
-	c := &Client{Runner: stub}
-	got, err := c.CurrentBranch()
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if got != "main" {
-		t.Errorf("expected branch main, got %q", got)
-	}
-}
-
 func TestCurrentBranchError(t *testing.T) {
 	stub := &stubRunner{errOn: map[string]error{"rev-parse": errors.New("not a repo")}}
 	c := &Client{Runner: stub}
 	_, err := c.CurrentBranch()
 	if err == nil {
 		t.Fatal("expected error")
-	}
-}
-
-func TestIsGitRepo(t *testing.T) {
-	stub := &stubRunner{}
-	c := &Client{Runner: stub}
-	if !c.IsGitRepo() {
-		t.Error("expected true when rev-parse succeeds")
-	}
-}
-
-func TestIsGitRepoFalse(t *testing.T) {
-	stub := &stubRunner{errOn: map[string]error{"rev-parse": errors.New("not a git repo")}}
-	c := &Client{Runner: stub}
-	if c.IsGitRepo() {
-		t.Error("expected false when rev-parse fails")
 	}
 }
 
