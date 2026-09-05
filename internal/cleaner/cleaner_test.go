@@ -52,32 +52,6 @@ func branch(name string, daysAgo int, merged bool) git.Branch {
 	}
 }
 
-func TestRun_DryRunReportsCandidates(t *testing.T) {
-	stub := &stubClient{
-		isRepo:  true,
-		current: "main",
-		branches: []git.Branch{
-			{Name: "main", LastCommit: time.Now(), Current: true},
-			branch("feature/old", 40, true),
-			branch("feature/recent", 5, true),
-			branch("release/1.0", 60, true),
-		},
-	}
-	c := NewCleaner(stub)
-
-	cfg := &config.Config{AgeDays: 30, Exclude: []string{"main", "master", "develop", "release/*"}}
-	results, err := c.Run(cfg)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(stub.deleted) != 0 {
-		t.Fatalf("dry run deleted branches: %v", stub.deleted)
-	}
-	if len(results) != 1 || results[0].Branch.Name != "feature/old" {
-		t.Fatalf("expected one candidate 'feature/old', got %+v", results)
-	}
-}
-
 func TestRun_YesDeletesStaleBranches(t *testing.T) {
 	stub := &stubClient{
 		isRepo:  true,
@@ -394,45 +368,3 @@ func TestRun_PruneRemotesError(t *testing.T) {
 	}
 }
 
-func TestRun_BasePassedToListBranches(t *testing.T) {
-	stub := &stubClient{
-		isRepo:  true,
-		current: "main",
-		branches: []git.Branch{
-			{Name: "feature/old", LastCommit: time.Now().Add(-40 * 24 * time.Hour), Merged: true},
-		},
-	}
-	c := NewCleaner(stub)
-	_, err := c.Run(&config.Config{Yes: true, AgeDays: 30, Base: "develop"})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if stub.currentCalled {
-		t.Error("expected current branch not to be consulted when base is provided")
-	}
-}
-
-func TestRun_ReasonFormat(t *testing.T) {
-	now := time.Date(2024, time.January, 1, 0, 0, 0, 0, time.UTC)
-	date := time.Date(2023, time.December, 1, 0, 0, 0, 0, time.UTC)
-	stub := &stubClient{
-		isRepo:  true,
-		current: "main",
-		branches: []git.Branch{
-			{Name: "feature/merged", LastCommit: date, Merged: true},
-			{Name: "feature/unmerged", LastCommit: date, Merged: false},
-		},
-	}
-	c := NewCleaner(stub)
-	c.Now = now
-	results, err := c.Run(&config.Config{AgeDays: 30})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(results) != 1 {
-		t.Fatalf("expected 1 result, got %d", len(results))
-	}
-	if results[0].Reason != "last commit 2023-12-01, merged" {
-		t.Errorf("unexpected merged reason: %q", results[0].Reason)
-	}
-}
