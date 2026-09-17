@@ -13,7 +13,7 @@ removed.
 - **Protected patterns** — exclude branches by glob patterns (`main`,
   `master`, `release/*`, etc.).
 - **Remote-tracking cleanup** — optionally prune stale remote-tracking refs.
-- **Colored summary** — plain-text table of candidates and actions.
+- **Plain-text summary** — table of candidates and actions.
 
 ## Installation
 
