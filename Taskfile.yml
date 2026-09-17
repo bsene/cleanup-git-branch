@@ -47,13 +47,14 @@ tasks:
       - bump-my-version show-bump
 
   verify:
-    desc: Run lint, test, mutation testing, and smoke tests
+    desc: Run lint, test, mutation testing, smoke tests, and the Dagger drift check
     cmds:
       - task: lint
       - task: test
       - task: mutate
       - task: build
       - task: smoke
+      - bash scripts/check-dagger-drift.sh
 
   clean:
     desc: Remove the built binary
@@ -63,3 +64,14 @@ tasks:
   default:
     cmds:
       - task: verify
+
+  ocr:
+    desc: Produce an OpenCode review report for workspace changes
+    cmds:
+      - >-
+        opencode run --dir . 'Review the current Git workspace with Open Code Review delegation.
+        Run `ocr delegate preview --format json`, resolve rules for every reviewable file with
+        `ocr delegate rule --format json <paths>`, inspect the correct diff for the preview mode,
+        and account for every file as reviewed or skipped. Return only a Markdown review report:
+        coverage metrics followed by findings grouped by severity, each with path, line, category,
+        severity, and actionable explanation. Do not modify files.'
