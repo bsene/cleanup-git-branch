@@ -157,6 +157,10 @@ func (c *Client) mergedBranches(base string) (map[string]struct{}, error) {
 func (c *Client) isSquashMerged(base, branch string) (bool, error) {
 	mb, err := c.Runner.Run("merge-base", base, branch)
 	if err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
+			return false, nil
+		}
 		return false, err
 	}
 	mb = strings.TrimSpace(mb)

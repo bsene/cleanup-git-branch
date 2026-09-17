@@ -15,16 +15,16 @@ func diffExitError(exitCode int) error {
 }
 
 type stubRunner struct {
-	calls            []string
-	forEachOut       string
-	mergedOut        string
-	mergedBase       string
-	invalidBase      string
-	pruneErr         error
-	remoteOut        string
-	squashMergedOf   map[string]bool
-	filesChanged     map[string][]string
-	errOn            map[string]error
+	calls          []string
+	forEachOut     string
+	mergedOut      string
+	mergedBase     string
+	invalidBase    string
+	pruneErr       error
+	remoteOut      string
+	squashMergedOf map[string]bool
+	filesChanged   map[string][]string
+	errOn          map[string]error
 }
 
 func (s *stubRunner) Run(args ...string) (string, error) {
@@ -252,5 +252,26 @@ func TestListBranchesMergeBaseError(t *testing.T) {
 	_, err := c.ListBranches("main")
 	if err == nil {
 		t.Fatal("expected error when merge-base fails")
+	}
+}
+
+func TestListBranchesUnrelatedBranch(t *testing.T) {
+	out := strings.Join([]string{
+		"main\x00abc1234\x002024-01-15T10:00:00+00:00\x00*",
+		"unrelated\x00def5678\x002024-01-01 10:00:00 +0000\x00",
+	}, "\n")
+	stub := &stubRunner{
+		forEachOut: out,
+		mergedOut:  "* main",
+		errOn:      map[string]error{"merge-base": diffExitError(1)},
+	}
+	c := &Client{Runner: stub}
+
+	branches, err := c.ListBranches("main")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(branches) != 2 || branches[1].Merged {
+		t.Fatalf("expected unrelated branch to be kept as unmerged, got %+v", branches)
 	}
 }
