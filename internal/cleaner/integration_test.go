@@ -38,9 +38,10 @@ func branchExists(t *testing.T, dir, name string) bool {
 // only merged branches are deleted and unmerged work is never lost.
 func TestRun_Integration_UnmergedBranchKept(t *testing.T) {
 	dir := t.TempDir()
-	runGit(t, dir, "init", "-q")
+	runGit(t, dir, "init", "-q", "-b", "main")
 	runGit(t, dir, "config", "user.email", "test@example.com")
 	runGit(t, dir, "config", "user.name", "Test")
+	runGit(t, dir, "config", "commit.gpgSign", "false")
 
 	writeFile(t, dir, "file.txt", "initial")
 	runGit(t, dir, "add", ".")
