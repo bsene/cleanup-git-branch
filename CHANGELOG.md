@@ -1,3 +1,13 @@
+## [1.2.0] - 2026-12-25
+### Fixed
+- never report unmerged branches as squash-merged; `--yes` could delete unmerged work when run from a subdirectory, or when the branch touched a non-ASCII file name or a renamed file
+- delete branches merged into the base even if their upstream is behind or the base is not checked out
+- never select the base branch for deletion
+- keep branches with no history in common with the base
+### Added
+- report merged branches used by another worktree as skipped, with the command to release them
+- show the commit id of each deleted branch so it can be restored
+
 ## [1.1.0] - 2026-09-09
 ### Miscellaneous
 - fail fast on missing entrypoint and build before cross-compiling (by @bsene.pro@gmail.com)
