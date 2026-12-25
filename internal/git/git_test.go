@@ -60,33 +60,15 @@ func (s *stubRunner) Run(args ...string) (string, error) {
 			return "", errors.New("invalid ref")
 		}
 		return "base-of-" + args[2], nil
-	case "diff":
-		if e, ok := s.errOn["diff"]; ok {
+	case "diff-tree":
+		if e, ok := s.errOn["diff-tree"]; ok {
 			return "", e
 		}
-		// git diff --name-only <merge-base>..<branch>
-		if len(args) >= 3 && args[1] == "--name-only" {
-			ref := args[2]
-			branch := ref
-			if i := strings.Index(ref, ".."); i >= 0 {
-				branch = ref[i+2:]
-			}
-			if files, ok := s.filesChanged[branch]; ok {
-				return strings.Join(files, "\n") + "\n", nil
-			}
+		from, branch := args[len(args)-2], args[len(args)-1]
+		if !strings.HasPrefix(from, "base-of-") && s.squashMergedOf[branch] {
 			return "", nil
 		}
-		// git diff --quiet <base> <branch> -- <files...>
-		branch := args[3]
-		if s.squashMergedOf != nil {
-			if merged, ok := s.squashMergedOf[branch]; ok {
-				if merged {
-					return "", nil
-				}
-				return "", diffExitError(1)
-			}
-		}
-		return "", diffExitError(1)
+		return strings.Join(s.filesChanged[branch], "\x00") + "\x00", nil
 	case "rev-parse":
 		if e, ok := s.errOn["rev-parse"]; ok {
 			return "", e
@@ -228,7 +210,7 @@ func TestListBranchesDiffError(t *testing.T) {
 		mergedOut:      "* main",
 		squashMergedOf: map[string]bool{"feature": false},
 		filesChanged:   map[string][]string{"feature": {"file.txt"}},
-		errOn:          map[string]error{"diff": errors.New("diff failed")},
+		errOn:          map[string]error{"diff-tree": errors.New("diff failed")},
 	}
 	c := &Client{Runner: stub}
 	_, err := c.ListBranches("main")

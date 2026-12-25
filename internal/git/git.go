@@ -2,6 +2,7 @@
 package git
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os/exec"
@@ -31,9 +32,12 @@ func (r ExecRunner) Run(args ...string) (string, error) {
 	// #nosec G204 - argv list, no shell interpreter; caller-side values are
 	// validated (e.g. base branch via check-ref-format) before reaching git.
 	cmd := exec.Command("git", args...)
-	out, err := cmd.CombinedOutput()
+	// Keep stderr out of the result: a warning must never be parsed as data.
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
 	if err != nil {
-		return "", fmt.Errorf("git %s: %w\n%s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
+		return "", fmt.Errorf("git %s: %w\n%s", strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
 	}
 	return string(out), nil
 }
@@ -151,9 +155,9 @@ func (c *Client) mergedBranches(base string) (map[string]struct{}, error) {
 
 // isSquashMerged reports whether every change made on branch is already
 // present in base, even though the branch's history is not part of base.
-// It first finds the files the branch changed since the merge-base, then
-// checks whether base and branch have the same final content for exactly those
-// files. This catches squash-merged branches after base has moved forward.
+// The branch is squash-merged when none of the files it changed since the
+// merge-base still differs between base and branch. This also holds after base
+// has moved forward in other files.
 func (c *Client) isSquashMerged(base, branch string) (bool, error) {
 	mb, err := c.Runner.Run("merge-base", base, branch)
 	if err != nil {
@@ -165,30 +169,39 @@ func (c *Client) isSquashMerged(base, branch string) (bool, error) {
 	}
 	mb = strings.TrimSpace(mb)
 
-	files, err := c.Runner.Run("diff", "--name-only", mb+".."+branch)
+	changed, err := c.changedFiles(mb, branch)
 	if err != nil {
 		return false, err
 	}
-	var changed []string
-	for _, f := range strings.Split(files, "\n") {
-		if f != "" {
-			changed = append(changed, f)
+	differing, err := c.changedFiles(base, branch)
+	if err != nil {
+		return false, err
+	}
+	for file := range changed {
+		if _, ok := differing[file]; ok {
+			return false, nil
 		}
 	}
-	if len(changed) == 0 {
-		// No unique changes on the branch; it is already contained in base.
-		return true, nil
-	}
+	return true, nil
+}
 
-	_, err = c.Runner.Run(append([]string{"diff", "--quiet", base, branch, "--"}, changed...)...)
-	if err == nil {
-		return true, nil
+// changedFiles returns the paths that differ between two commits, relative to
+// the repository root. Paths are compared as data and never passed back to git
+// as pathspecs: those depend on the current directory, and one that matches
+// nothing looks like "no difference". -z disables the quoting of non-ASCII
+// names, and --no-renames reports both sides of a rename.
+func (c *Client) changedFiles(from, to string) (map[string]struct{}, error) {
+	out, err := c.Runner.Run("diff-tree", "-r", "-z", "--name-only", "--no-renames", from, to)
+	if err != nil {
+		return nil, err
 	}
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
-		return false, nil
+	files := make(map[string]struct{})
+	for _, file := range strings.Split(out, "\x00") {
+		if file != "" {
+			files[file] = struct{}{}
+		}
 	}
-	return false, err
+	return files, nil
 }
 
 // DeleteBranch removes a local branch. If force is true it uses -D.

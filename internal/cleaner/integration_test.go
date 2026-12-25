@@ -84,3 +84,97 @@ func TestRun_Integration_UnmergedBranchKept(t *testing.T) {
 		t.Error("unmerged branch should have been kept")
 	}
 }
+
+// newRepo creates a repository on main with one commit and a subdirectory,
+// isolated from the user's git configuration.
+func newRepo(t *testing.T) string {
+	t.Helper()
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	dir := t.TempDir()
+	runGit(t, dir, "init", "-q", "-b", "main")
+	runGit(t, dir, "config", "user.email", "test@example.com")
+	runGit(t, dir, "config", "user.name", "Test")
+	if err := os.Mkdir(filepath.Join(dir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	commitFile(t, dir, "sub/file.txt", "initial")
+	return dir
+}
+
+func commitFile(t *testing.T, dir, name, content string) {
+	t.Helper()
+	writeFile(t, dir, name, content)
+	runGit(t, dir, "add", ".")
+	runGit(t, dir, "commit", "-q", "-m", "change "+name)
+}
+
+// branchWithFile commits one file on a new branch and returns to main.
+func branchWithFile(t *testing.T, dir, branch, file string) {
+	t.Helper()
+	runGit(t, dir, "switch", "-q", "-c", branch)
+	commitFile(t, dir, file, branch)
+	runGit(t, dir, "switch", "-q", "main")
+}
+
+func TestRun_Integration_Selection(t *testing.T) {
+	tests := []struct {
+		name        string
+		setup       func(t *testing.T, dir string)
+		cwd         string
+		base        string
+		wantDeleted bool // whether "feature" is deleted
+	}{
+		{
+			name: "unmerged kept when run from a subdirectory",
+			setup: func(t *testing.T, dir string) {
+				branchWithFile(t, dir, "feature", "new.txt")
+			},
+			cwd: "sub",
+		},
+		{
+			name: "unmerged kept with a non-ASCII file name",
+			setup: func(t *testing.T, dir string) {
+				branchWithFile(t, dir, "feature", "été.txt")
+			},
+		},
+		{
+			name: "unmerged rename kept",
+			setup: func(t *testing.T, dir string) {
+				runGit(t, dir, "switch", "-q", "-c", "feature")
+				runGit(t, dir, "mv", "sub/file.txt", "moved.txt")
+				runGit(t, dir, "commit", "-q", "-m", "move")
+				runGit(t, dir, "switch", "-q", "main")
+				commitFile(t, dir, "moved.txt", "initial")
+			},
+		},
+		{
+			name: "squash-merged deleted from a subdirectory after main moved on",
+			setup: func(t *testing.T, dir string) {
+				branchWithFile(t, dir, "feature", "été.txt")
+				runGit(t, dir, "merge", "-q", "--squash", "feature")
+				runGit(t, dir, "commit", "-q", "-m", "squash")
+				commitFile(t, dir, "later.txt", "later")
+			},
+			cwd:         "sub",
+			wantDeleted: true,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := newRepo(t)
+			tt.setup(t, dir)
+			t.Chdir(filepath.Join(dir, tt.cwd))
+
+			cfg := &config.Config{Yes: true, Base: tt.base, Exclude: []string{"main"}}
+			if _, err := NewCleaner(git.NewClient()).Run(cfg); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if deleted := !branchExists(t, dir, "feature"); deleted != tt.wantDeleted {
+				t.Errorf("feature deleted = %v, want %v", deleted, tt.wantDeleted)
+			}
+			if tt.base != "" && !branchExists(t, dir, tt.base) {
+				t.Errorf("base branch %s should have been kept", tt.base)
+			}
+		})
+	}
+}
