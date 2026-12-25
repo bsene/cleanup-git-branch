@@ -17,7 +17,7 @@ type GitClient interface {
 	IsGitRepo() bool
 	CurrentBranch() (string, error)
 	ListBranches(base string) ([]git.Branch, error)
-	DeleteBranch(name string, force bool) error
+	DeleteBranch(name string) error
 	PruneRemotes() error
 }
 
@@ -66,7 +66,7 @@ func (c *Cleaner) Run(cfg *config.Config) ([]Result, error) {
 	var errs []string
 
 	for _, b := range branches {
-		if b.Current {
+		if b.Current || b.Name == base {
 			continue
 		}
 		protected, err := c.isProtected(b.Name, cfg.Exclude)
@@ -87,8 +87,7 @@ func (c *Cleaner) Run(cfg *config.Config) ([]Result, error) {
 
 		res := Result{Branch: b, Reason: reason}
 		if cfg.Yes {
-			force := b.SquashMerged
-			if err := c.Client.DeleteBranch(b.Name, force); err != nil {
+			if err := c.Client.DeleteBranch(b.Name); err != nil {
 				res.Error = err
 				errs = append(errs, fmt.Sprintf("%s: %v", b.Name, err))
 			} else {

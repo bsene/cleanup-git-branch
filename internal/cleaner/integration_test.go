@@ -158,6 +158,32 @@ func TestRun_Integration_Selection(t *testing.T) {
 			cwd:         "sub",
 			wantDeleted: true,
 		},
+		{
+			name: "merged locally while its upstream is behind",
+			setup: func(t *testing.T, dir string) {
+				remote := t.TempDir()
+				runGit(t, remote, "init", "-q", "--bare")
+				runGit(t, dir, "remote", "add", "origin", remote)
+				branchWithFile(t, dir, "feature", "one.txt")
+				runGit(t, dir, "push", "-q", "-u", "origin", "feature")
+				runGit(t, dir, "switch", "-q", "feature")
+				commitFile(t, dir, "two.txt", "two")
+				runGit(t, dir, "switch", "-q", "main")
+				runGit(t, dir, "merge", "-q", "--no-ff", "feature", "-m", "merge")
+			},
+			wantDeleted: true,
+		},
+		{
+			name: "merged into an explicit base that is not HEAD",
+			setup: func(t *testing.T, dir string) {
+				branchWithFile(t, dir, "feature", "one.txt")
+				runGit(t, dir, "switch", "-q", "-c", "integration")
+				runGit(t, dir, "merge", "-q", "--no-ff", "feature", "-m", "merge")
+				runGit(t, dir, "switch", "-q", "main")
+			},
+			base:        "integration",
+			wantDeleted: true,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

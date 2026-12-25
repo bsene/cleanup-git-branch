@@ -204,13 +204,12 @@ func (c *Client) changedFiles(from, to string) (map[string]struct{}, error) {
 	return files, nil
 }
 
-// DeleteBranch removes a local branch. If force is true it uses -D.
-func (c *Client) DeleteBranch(name string, force bool) error {
-	flag := "-d"
-	if force {
-		flag = "-D"
-	}
-	_, err := c.Runner.Run("branch", flag, "--", name)
+// DeleteBranch removes a local branch that the caller has verified as merged.
+// It uses -D because -d checks against the upstream or HEAD, not against the
+// chosen base, and so refuses branches that are merged locally but not pushed.
+// Git still refuses to delete a branch checked out in any worktree.
+func (c *Client) DeleteBranch(name string) error {
+	_, err := c.Runner.Run("branch", "-D", "--", name)
 	return err
 }
 

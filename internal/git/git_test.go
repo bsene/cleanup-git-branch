@@ -94,14 +94,14 @@ func TestDeleteBranch(t *testing.T) {
 	stub := &stubRunner{}
 	c := &Client{Runner: stub}
 
-	if err := c.DeleteBranch("merged", false); err != nil {
+	if err := c.DeleteBranch("one"); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if err := c.DeleteBranch("unmerged", true); err != nil {
+	if err := c.DeleteBranch("two"); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	want := []string{"branch -d -- merged", "branch -D -- unmerged"}
+	want := []string{"branch -D -- one", "branch -D -- two"}
 	if len(stub.calls) != len(want) {
 		t.Fatalf("expected calls %v, got %v", want, stub.calls)
 	}

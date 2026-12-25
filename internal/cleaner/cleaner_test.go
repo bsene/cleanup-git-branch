@@ -18,7 +18,6 @@ type stubClient struct {
 	listErr       error
 	deleteErr     map[string]error
 	deleted       []string
-	deleteForce   []bool
 	pruned        bool
 	pruneErr      error
 }
@@ -31,12 +30,11 @@ func (s *stubClient) CurrentBranch() (string, error) {
 func (s *stubClient) ListBranches(base string) ([]git.Branch, error) {
 	return s.branches, s.listErr
 }
-func (s *stubClient) DeleteBranch(name string, force bool) error {
+func (s *stubClient) DeleteBranch(name string) error {
 	if err, ok := s.deleteErr[name]; ok {
 		return err
 	}
 	s.deleted = append(s.deleted, name)
-	s.deleteForce = append(s.deleteForce, force)
 	return nil
 }
 func (s *stubClient) PruneRemotes() error {
@@ -286,53 +284,6 @@ func TestRun_AgeCutoff(t *testing.T) {
 				t.Fatalf("expected deletion=%v, deleted=%v", tc.wantDel, stub.deleted)
 			}
 		})
-	}
-}
-
-func TestRun_ForceDeleteFlag(t *testing.T) {
-	now := time.Now()
-	stub := &stubClient{
-		isRepo:  true,
-		current: "main",
-		branches: []git.Branch{
-			{Name: "feature/merged", LastCommit: now.Add(-40 * 24 * time.Hour), Merged: true},
-			{Name: "feature/unmerged", LastCommit: now.Add(-40 * 24 * time.Hour), Merged: false},
-		},
-	}
-	c := NewCleaner(stub)
-	c.Now = now
-	_, err := c.Run(&config.Config{Yes: true, AgeDays: 30})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(stub.deleted) != 1 || len(stub.deleteForce) != 1 {
-		t.Fatalf("expected 1 deletion, got %v forces %v", stub.deleted, stub.deleteForce)
-	}
-	if stub.deleted[0] != "feature/merged" {
-		t.Fatalf("expected merged branch deleted, got %v", stub.deleted)
-	}
-	if stub.deleteForce[0] {
-		t.Error("merged branch should use non-force delete")
-	}
-}
-
-func TestRun_ForceDeleteSquashMerged(t *testing.T) {
-	now := time.Now()
-	stub := &stubClient{
-		isRepo:  true,
-		current: "main",
-		branches: []git.Branch{
-			{Name: "feature/squash", LastCommit: now.Add(-40 * 24 * time.Hour), Merged: true, SquashMerged: true},
-		},
-	}
-	c := NewCleaner(stub)
-	c.Now = now
-	_, err := c.Run(&config.Config{Yes: true, AgeDays: 30, Exclude: []string{"main"}})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(stub.deleted) != 1 || !stub.deleteForce[0] {
-		t.Fatalf("expected one force-deleted squash-merged branch, got deleted=%v forces=%v", stub.deleted, stub.deleteForce)
 	}
 }
 
