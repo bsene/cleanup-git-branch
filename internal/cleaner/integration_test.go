@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/bsene/cleanup-git-branch/internal/config"
@@ -202,5 +203,34 @@ func TestRun_Integration_Selection(t *testing.T) {
 				t.Errorf("base branch %s should have been kept", tt.base)
 			}
 		})
+	}
+}
+
+// TestRun_Integration_WorktreeSkipped checks that a merged branch checked out
+// in another worktree is reported and left alone, with its uncommitted files.
+func TestRun_Integration_WorktreeSkipped(t *testing.T) {
+	dir := newRepo(t)
+	branchWithFile(t, dir, "feature", "one.txt")
+	runGit(t, dir, "merge", "-q", "--no-ff", "feature", "-m", "merge")
+	wt := filepath.Join(t.TempDir(), "wt")
+	runGit(t, dir, "worktree", "add", "-q", wt, "feature")
+	writeFile(t, wt, "draft.txt", "uncommitted")
+	t.Chdir(dir)
+
+	results, err := NewCleaner(git.NewClient()).Run(&config.Config{Yes: true, Exclude: []string{"main"}})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(results) != 1 || !results[0].Skipped() || results[0].Deleted {
+		t.Fatalf("expected one skipped result, got %+v", results)
+	}
+	if !strings.Contains(results[0].Reason, "git worktree remove") {
+		t.Errorf("reason should say how to release the branch, got %q", results[0].Reason)
+	}
+	if !branchExists(t, dir, "feature") {
+		t.Error("feature should have been kept")
+	}
+	if _, err := os.Stat(filepath.Join(wt, "draft.txt")); err != nil {
+		t.Errorf("uncommitted file should be untouched: %v", err)
 	}
 }

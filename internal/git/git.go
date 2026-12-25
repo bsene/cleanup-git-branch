@@ -18,6 +18,7 @@ type Branch struct {
 	Merged       bool
 	Current      bool
 	SquashMerged bool
+	Worktree     string // path of the worktree that has the branch checked out, if any
 }
 
 // Runner abstracts running git commands so tests can stub it out.
@@ -64,7 +65,7 @@ func (c *Client) CurrentBranch() (string, error) {
 // ListBranches returns all local branches with their last commit time and
 // merge status relative to the supplied base branch.
 func (c *Client) ListBranches(base string) ([]Branch, error) {
-	format := "%(refname:short)%00%(objectname:short)%00%(committerdate:iso8601)%00%(HEAD)%00"
+	format := "%(refname:short)%00%(objectname:short)%00%(committerdate:iso8601)%00%(HEAD)%00%(worktreepath)%00"
 	out, err := c.Runner.Run("for-each-ref", "--format="+format, "refs/heads/")
 	if err != nil {
 		return nil, err
@@ -82,7 +83,7 @@ func (c *Client) ListBranches(base string) ([]Branch, error) {
 			continue
 		}
 		parts := strings.Split(line, "\x00")
-		if len(parts) < 4 {
+		if len(parts) < 5 {
 			continue
 		}
 		name := parts[0]
@@ -119,6 +120,7 @@ func (c *Client) ListBranches(base string) ([]Branch, error) {
 			Merged:       merged,
 			Current:      current,
 			SquashMerged: squashMerged,
+			Worktree:     parts[4],
 		})
 	}
 
@@ -136,19 +138,14 @@ func (c *Client) mergedBranches(base string) (map[string]struct{}, error) {
 	if err := c.validateRefName(base); err != nil {
 		return nil, fmt.Errorf("invalid base branch %q: %w", base, err)
 	}
-	out, err := c.Runner.Run("branch", "--merged", base)
+	// for-each-ref prints bare names; "git branch" adds "* " and "+ " markers.
+	out, err := c.Runner.Run("for-each-ref", "--merged="+base, "--format=%(refname:short)", "refs/heads/")
 	if err != nil {
 		return nil, err
 	}
 	merged := make(map[string]struct{})
-	for _, line := range strings.Split(out, "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		// Active branch is prefixed with "* ".
-		line = strings.TrimPrefix(line, "* ")
-		merged[line] = struct{}{}
+	for _, name := range strings.Fields(out) {
+		merged[name] = struct{}{}
 	}
 	return merged, nil
 }

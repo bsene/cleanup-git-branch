@@ -287,6 +287,40 @@ func TestRun_AgeCutoff(t *testing.T) {
 	}
 }
 
+func TestRun_Reason(t *testing.T) {
+	old := time.Now().Add(-40 * 24 * time.Hour)
+	tests := []struct {
+		name        string
+		branch      git.Branch
+		wantReason  string
+		wantDeleted bool
+	}{
+		{"merged", git.Branch{Merged: true}, ", merged", true},
+		{"squash-merged", git.Branch{Merged: true, SquashMerged: true}, ", squash-merged", true},
+		{"in a worktree", git.Branch{Merged: true, Worktree: "/tmp/a b"}, `, merged; in use, run: git worktree remove "/tmp/a b"`, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			tt.branch.Name = "feature"
+			tt.branch.LastCommit = old
+			stub := &stubClient{isRepo: true, current: "main", branches: []git.Branch{tt.branch}}
+			results, err := NewCleaner(stub).Run(&config.Config{Yes: true, AgeDays: 30})
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if len(results) != 1 {
+				t.Fatalf("expected 1 result, got %+v", results)
+			}
+			if want := "last commit " + old.Format("2006-01-02") + tt.wantReason; results[0].Reason != want {
+				t.Errorf("reason = %q, want %q", results[0].Reason, want)
+			}
+			if got := len(stub.deleted) == 1; got != tt.wantDeleted || results[0].Deleted != tt.wantDeleted {
+				t.Errorf("deleted = %v, want %v", stub.deleted, tt.wantDeleted)
+			}
+		})
+	}
+}
+
 func TestRun_PruneRemotesDryRun(t *testing.T) {
 	stub := &stubClient{
 		isRepo:  true,

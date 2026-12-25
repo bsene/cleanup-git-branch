@@ -18,7 +18,6 @@ type stubRunner struct {
 	calls          []string
 	forEachOut     string
 	mergedOut      string
-	mergedBase     string
 	invalidBase    string
 	pruneErr       error
 	remoteOut      string
@@ -31,19 +30,15 @@ func (s *stubRunner) Run(args ...string) (string, error) {
 	s.calls = append(s.calls, strings.Join(args, " "))
 	switch args[0] {
 	case "for-each-ref":
+		if strings.HasPrefix(args[1], "--merged=") {
+			return s.mergedOut, nil
+		}
 		return s.forEachOut, nil
 	case "check-ref-format":
 		if s.invalidBase != "" && args[2] == s.invalidBase {
 			return "", errors.New("invalid ref")
 		}
 		return "", nil
-	case "branch":
-		switch args[1] {
-		case "--merged":
-			return s.mergedOut, nil
-		default:
-			return "", nil
-		}
 	case "remote":
 		if len(args) == 1 {
 			return s.remoteOut, nil
@@ -138,12 +133,12 @@ func TestPruneRemotesError(t *testing.T) {
 
 func TestListBranches(t *testing.T) {
 	out := strings.Join([]string{
-		"main\x00abc1234\x002024-01-15T10:00:00+00:00\x00*",
-		"feature\x00def5678\x002024-01-01 10:00:00 +0000\x00",
+		"main\x00abc1234\x002024-01-15T10:00:00+00:00\x00*\x00",
+		"feature\x00def5678\x002024-01-01 10:00:00 +0000\x00\x00",
 	}, "\n")
 	stub := &stubRunner{
 		forEachOut: out,
-		mergedOut:  "* main\n  feature",
+		mergedOut:  "main\nfeature",
 	}
 	c := &Client{Runner: stub}
 	branches, err := c.ListBranches("main")
@@ -165,7 +160,7 @@ func TestListBranches(t *testing.T) {
 
 func TestListBranchesInvalidBase(t *testing.T) {
 	stub := &stubRunner{
-		forEachOut:  "main\x00abc\x002024-01-15T10:00:00+00:00\x00*",
+		forEachOut:  "main\x00abc\x002024-01-15T10:00:00+00:00\x00*\x00",
 		invalidBase: "bad base",
 	}
 	c := &Client{Runner: stub}
@@ -177,12 +172,12 @@ func TestListBranchesInvalidBase(t *testing.T) {
 
 func TestListBranchesSquashMerge(t *testing.T) {
 	out := strings.Join([]string{
-		"main\x00abc1234\x002024-01-15T10:00:00+00:00\x00*",
-		"feature\x00def5678\x002024-01-01 10:00:00 +0000\x00",
+		"main\x00abc1234\x002024-01-15T10:00:00+00:00\x00*\x00",
+		"feature\x00def5678\x002024-01-01 10:00:00 +0000\x00\x00",
 	}, "\n")
 	stub := &stubRunner{
 		forEachOut:     out,
-		mergedOut:      "* main",
+		mergedOut:      "main",
 		squashMergedOf: map[string]bool{"feature": true},
 		filesChanged:   map[string][]string{"feature": {"file.txt"}},
 	}
@@ -202,12 +197,12 @@ func TestListBranchesSquashMerge(t *testing.T) {
 
 func TestListBranchesDiffError(t *testing.T) {
 	out := strings.Join([]string{
-		"main\x00abc1234\x002024-01-15T10:00:00+00:00\x00*",
-		"feature\x00def5678\x002024-01-01 10:00:00 +0000\x00",
+		"main\x00abc1234\x002024-01-15T10:00:00+00:00\x00*\x00",
+		"feature\x00def5678\x002024-01-01 10:00:00 +0000\x00\x00",
 	}, "\n")
 	stub := &stubRunner{
 		forEachOut:     out,
-		mergedOut:      "* main",
+		mergedOut:      "main",
 		squashMergedOf: map[string]bool{"feature": false},
 		filesChanged:   map[string][]string{"feature": {"file.txt"}},
 		errOn:          map[string]error{"diff-tree": errors.New("diff failed")},
@@ -221,12 +216,12 @@ func TestListBranchesDiffError(t *testing.T) {
 
 func TestListBranchesMergeBaseError(t *testing.T) {
 	out := strings.Join([]string{
-		"main\x00abc1234\x002024-01-15T10:00:00+00:00\x00*",
-		"feature\x00def5678\x002024-01-01 10:00:00 +0000\x00",
+		"main\x00abc1234\x002024-01-15T10:00:00+00:00\x00*\x00",
+		"feature\x00def5678\x002024-01-01 10:00:00 +0000\x00\x00",
 	}, "\n")
 	stub := &stubRunner{
 		forEachOut:   out,
-		mergedOut:    "* main",
+		mergedOut:    "main",
 		errOn:        map[string]error{"merge-base": errors.New("merge-base failed")},
 		filesChanged: map[string][]string{"feature": {"file.txt"}},
 	}
@@ -239,12 +234,12 @@ func TestListBranchesMergeBaseError(t *testing.T) {
 
 func TestListBranchesUnrelatedBranch(t *testing.T) {
 	out := strings.Join([]string{
-		"main\x00abc1234\x002024-01-15T10:00:00+00:00\x00*",
-		"unrelated\x00def5678\x002024-01-01 10:00:00 +0000\x00",
+		"main\x00abc1234\x002024-01-15T10:00:00+00:00\x00*\x00",
+		"unrelated\x00def5678\x002024-01-01 10:00:00 +0000\x00\x00",
 	}, "\n")
 	stub := &stubRunner{
 		forEachOut: out,
-		mergedOut:  "* main",
+		mergedOut:  "main",
 		errOn:      map[string]error{"merge-base": diffExitError(1)},
 	}
 	c := &Client{Runner: stub}

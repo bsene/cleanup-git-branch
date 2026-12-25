@@ -73,10 +73,20 @@ cleanup-git-branch --yes --prune-remotes
 
 ## Safety notes
 
-- The tool never deletes the currently checked-out branch.
+- The tool never deletes the currently checked-out branch or the base
+  branch.
 - `--yes` is required to perform actual deletions.
 - Only branches merged into the base branch are deleted. Unmerged branches are
   always kept, so unmerged work is never lost.
+- "Merged" is always checked against the base branch, not the upstream, so a
+  branch merged locally is cleaned up even if you have not pushed it yet.
+- A merged branch that is checked out in another worktree is reported as
+  `skipped`, with the `git worktree remove` command to run. That command refuses
+  to run if the worktree has modified or untracked files, so check them first.
+- Each deleted branch is listed with its commit id. To restore it:
+  `git branch <name> <id>`.
+- Remote branches are never deleted. `--prune-remotes` only removes local refs
+  to branches that no longer exist on the remote.
 
 ## Documentation
 

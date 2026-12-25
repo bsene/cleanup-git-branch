@@ -40,7 +40,7 @@ func run(args []string) error {
 		// Partial failures still carry per-branch results; show them
 		// before surfacing the aggregated error.
 		if len(results) > 0 {
-			printResults(results, cfg.Yes, cfg.Verbose)
+			printResults(results, cfg.Verbose)
 		}
 		return err
 	}
@@ -50,28 +50,34 @@ func run(args []string) error {
 		return nil
 	}
 
-	printResults(results, cfg.Yes, cfg.Verbose)
-	if !cfg.Yes {
-		fmt.Fprintf(os.Stderr, "\nThis was a dry run. Pass --yes to delete the %d listed branch(es).\n", len(results))
+	printResults(results, cfg.Verbose)
+	deletable := 0
+	for _, r := range results {
+		if !r.Skipped() {
+			deletable++
+		}
+	}
+	if !cfg.Yes && deletable > 0 {
+		fmt.Fprintf(os.Stderr, "\nThis was a dry run. Pass --yes to delete the %d branch(es) marked \"would delete\".\n", deletable)
 	}
 	return nil
 }
 
-func printResults(results []cleaner.Result, executed, verbose bool) {
+func printResults(results []cleaner.Result, verbose bool) {
 	w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	defer w.Flush()
 
 	fmt.Fprintln(w, "BRANCH\tSTATUS\tREASON")
 	for _, r := range results {
 		status := "would delete"
-		if executed {
-			if r.Deleted {
-				status = "deleted"
-			} else if r.Error != nil {
-				status = "failed"
-			} else {
-				status = "skipped"
-			}
+		switch {
+		case r.Skipped():
+			status = "skipped"
+		case r.Deleted:
+			// The commit id lets the user restore it: git branch <name> <id>.
+			status = fmt.Sprintf("deleted (was %s)", r.Branch.Ref)
+		case r.Error != nil:
+			status = "failed"
 		}
 		line := fmt.Sprintf("%s\t%s\t%s", r.Branch.Name, status, r.Reason)
 		if verbose {

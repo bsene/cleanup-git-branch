@@ -29,6 +29,10 @@ type Result struct {
 	Error   error
 }
 
+// Skipped reports whether the branch was left alone because another worktree
+// has it checked out.
+func (r Result) Skipped() bool { return r.Branch.Worktree != "" }
+
 // Cleaner orchestrates branch scanning, filtering, and deletion.
 type Cleaner struct {
 	Client GitClient
@@ -83,10 +87,19 @@ func (c *Cleaner) Run(cfg *config.Config) ([]Result, error) {
 			continue
 		}
 
-		reason := fmt.Sprintf("last commit %s, merged", b.LastCommit.Format("2006-01-02"))
-
-		res := Result{Branch: b, Reason: reason}
-		if cfg.Yes {
+		how := "merged"
+		if b.SquashMerged {
+			how = "squash-merged"
+		}
+		res := Result{
+			Branch: b,
+			Reason: fmt.Sprintf("last commit %s, %s", b.LastCommit.Format("2006-01-02"), how),
+		}
+		if res.Skipped() {
+			// The worktree may hold uncommitted work. "git worktree remove"
+			// refuses to run in that case, so it is safe to suggest.
+			res.Reason += fmt.Sprintf("; in use, run: git worktree remove %q", b.Worktree)
+		} else if cfg.Yes {
 			if err := c.Client.DeleteBranch(b.Name); err != nil {
 				res.Error = err
 				errs = append(errs, fmt.Sprintf("%s: %v", b.Name, err))
