@@ -12,115 +12,184 @@ Source: [github.com/bsene/cleanup-git-branch](https://github.com/bsene/cleanup-g
 1. [Quick start](#quick-start)
 2. [Examples](#examples)
 3. [How filtering works](#how-filtering-works)
-4. [Exit codes](#exit-codes)
-5. [Development](#development)
+4. [Reading the output](#reading-the-output)
+5. [Limits](#limits)
+6. [Troubleshooting](#troubleshooting)
+7. [Exit codes](#exit-codes)
+8. [Verify a downloaded binary](#verify-a-downloaded-binary)
+9. [Development](#development)
 
 ## Quick start
 
-The tool is designed to be safe by default. Running it without `--yes` only
-prints the branches that would be deleted:
+Switch to the branch you merge into, then run the tool. Without `--yes` it only
+prints what it would delete:
 
 ```bash
 cd my-repository
+git switch main
 cleanup-git-branch
 ```
 
 Output:
 
 ```text
-BRANCH        STATUS       REASON
-feature/old   would delete last commit 2026-07-10, merged
+BRANCH         STATUS        REASON
+feature/login  would delete  last commit 2026-07-10, merged
+
+This was a dry run. Pass --yes to delete the 1 branch(es) marked "would delete".
 ```
 
 ## Examples
 
-### Preview before deleting
+### Preview recent branches too
 
 ```bash
-cleanup-git-branch --age-days 14 --verbose
+cleanup-git-branch --age-days 0 --verbose
 ```
 
-The `--verbose` flag appends the short commit hash for each candidate.
+`--verbose` appends the short commit id of each candidate.
 
-### Delete only merged branches
+### Clean up after a local merge
 
 ```bash
-cleanup-git-branch --yes
+git switch main
+git merge --no-ff feature/login
+cleanup-git-branch --age-days 0        # preview
+cleanup-git-branch --age-days 0 --yes
 ```
 
-This removes merged local branches older than the default 30 days, excluding
-protected patterns. Unmerged branches are always kept.
+You do not need to push first: merge status is checked against the base branch,
+not against the branch's upstream.
 
-### Delete stale branches and prune remotes
+### Use another base branch
+
+```bash
+git fetch
+cleanup-git-branch --base origin/main
+```
+
+The base branch does not need to be checked out.
+
+### Prune remote-tracking refs
 
 ```bash
 cleanup-git-branch --yes --prune-remotes
 ```
 
-After local cleanup, this runs `git remote prune <remote>` for every
-configured remote.
+After local cleanup, this runs `git remote prune <remote>` for every configured
+remote. It has no effect in a dry run. It never deletes a branch on the remote;
+to do that, run `git push origin --delete <name>` yourself.
 
-### Custom protected patterns
+### Protect more branches
 
 ```bash
-cleanup-git-branch --yes --exclude "main,master,develop,release/*,hotfix/*"
+cleanup-git-branch --exclude "hotfix/*,wip-*"
 ```
 
-Patterns are simple globs as supported by `path.Match`.
+Your patterns are added to the defaults (`main`, `master`, `develop`,
+`release/*`), which always stay protected.
+
+Patterns follow Go's [`path.Match`](https://pkg.go.dev/path#Match): `*` does not
+match `/`. So `hotfix/*` protects `hotfix/login` but not `hotfix/team/login`;
+add `hotfix/*/*` for that. The same applies to the default `release/*`.
 
 ## How filtering works
 
-A branch is selected for cleanup only when all of the following are true:
+A branch is selected only when all of the following are true:
 
 1. It is **not** the currently checked-out branch, nor the base branch.
-2. Its name does **not** match any `--exclude` pattern.
-3. Its last commit is older than `--age-days` days.
-4. It has already been merged into the base branch, by a normal merge or a
-   squash merge.
+2. Its name does **not** match any protected pattern.
+3. Its last commit is at least `--age-days` days old.
+4. It has been merged into the base branch, in one of these ways:
+   - **merged**: all its commits are in the base branch;
+   - **squash-merged**: every file it changed has the same content in the base
+     branch.
 
-A branch that meets these conditions but is checked out in another worktree is
-listed as `skipped` and kept:
+## Reading the output
 
-```text
-BRANCH       STATUS                 REASON
-feature/old  deleted (was e59446a)  last commit 2026-07-10, merged
-feature/wt   skipped                last commit 2026-07-12, merged; in use, run: git worktree remove "/path/to/wt"
+| Status                  | Meaning                                                  |
+|-------------------------|----------------------------------------------------------|
+| `would delete`          | Dry run: `--yes` would delete this branch                |
+| `deleted (was 81e724c)` | Deleted; the commit id lets you restore it               |
+| `skipped`               | Merged, but checked out in another worktree, so kept     |
+| `failed`                | Git refused the deletion; the error is on the same line  |
+
+### Skipped branches
+
+Git cannot delete a branch that a worktree is using. The branch's commits are
+merged, but the worktree may still hold uncommitted files, so check it first:
+
+```bash
+git -C /path/to/wt status
+git worktree remove /path/to/wt
+cleanup-git-branch --yes
 ```
 
-Its commits are merged, but the worktree may still hold uncommitted files. Check
-them with `git -C <path> status`, remove the worktree, then run the tool again.
+`git worktree remove` refuses to run if modified or untracked files remain.
+Ignored files are deleted with the worktree.
 
 ### Restore a deleted branch
 
 ```bash
-git branch feature/old e59446a
+git branch feature/login 81e724c
 ```
+
+Do this soon: Git eventually removes commits that no branch or tag can reach.
+That mostly concerns squash-merged branches, whose original commits are not in
+the base branch.
+
+## Limits
+
+- A squash-merged branch is kept if the base branch later changed one of the
+  same files. The tool can no longer prove that the work was merged, so it does
+  not guess. Delete it with `git branch -D <name>` after checking.
+- A new branch without its own commits counts as merged. The default 30-day age
+  protects it while its starting commit is recent; be careful with
+  `--age-days 0`.
+
+## Troubleshooting
+
+| Symptom                                  | Cause and fix                                                              |
+|------------------------------------------|----------------------------------------------------------------------------|
+| `No stale branches found.`               | Branches may be too recent: try `--age-days 0`. Check that you are on the branch you merge into, or pass `--base` |
+| `invalid base branch "HEAD"`             | HEAD is detached, so there is no current branch: pass `--base main`        |
+| `malformed object name`                  | The `--base` branch does not exist locally: check its name or run `git fetch` |
+| `invalid exclude pattern`                | A glob is malformed, for example an unclosed `[`                           |
 
 ## Exit codes
 
 | Code | Meaning |
 |------|---------|
-| 0    | Success, or no stale branches found |
+| 0    | Success, including when branches are skipped or none are found |
 | 1    | Error (invalid flags, not a git repo, or deletion failures) |
+
+## Verify a downloaded binary
+
+Release binaries come with checksums and a signed build attestation. For example
+on an Apple silicon Mac, with the [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh release download -R bsene/cleanup-git-branch -p '*darwin_arm64' -p checksums.txt
+shasum -a 256 --ignore-missing -c checksums.txt
+gh attestation verify cleanup-git-branch_darwin_arm64 -R bsene/cleanup-git-branch
+chmod +x cleanup-git-branch_darwin_arm64
+```
 
 ## Development
 
-Run the test suite:
+The full check needs [Task](https://taskfile.dev/). It runs vet, tests with the
+race detector, mutation testing, the smoke tests, and the Dagger drift check:
+
+```bash
+task verify
+```
+
+For a quick loop with Make only:
 
 ```bash
 make test
-```
-
-Build the binary:
-
-```bash
+make vet
 make build
 ```
 
-Run the linter:
-
-```bash
-make vet
-```
-
-All CI checks are defined in `.github/workflows/ci.yml`.
+CI checks are defined in `.github/workflows/ci.yml`.

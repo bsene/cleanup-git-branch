@@ -4,57 +4,66 @@ A small, safe Go CLI for removing stale local Git branches. It defaults to a
 dry run so you can preview what would be deleted before anything is actually
 removed.
 
+```text
+$ cleanup-git-branch --yes
+BRANCH          STATUS                 REASON
+feature/login   deleted (was 81e724c)  last commit 2026-07-10, merged
+feature/search  deleted (was f40433c)  last commit 2026-07-11, squash-merged
+feature/wt      skipped                last commit 2026-07-12, merged; in use, run: git worktree remove "/path/to/wt"
+```
+
 ## Features
 
-- **Dry-run by default** — review candidates before deleting anything.
-- **Age-based filtering** — only consider branches whose last commit is older
+- **Dry-run by default** — nothing is deleted without `--yes`.
+- **Merged-only** — detects normal merges and squash merges into a base branch.
+- **Age-based filtering** — only considers branches whose last commit is older
   than a configurable number of days.
-- **Merged-only** — only deletes branches already merged into a base branch.
-- **Protected patterns** — exclude branches by glob patterns (`main`,
-  `master`, `release/*`, etc.).
-- **Remote-tracking cleanup** — optionally prune stale remote-tracking refs.
-- **Plain-text summary** — table of candidates and actions.
+- **Protected patterns** — `main`, `master`, `develop`, and `release/*` are
+  always protected; add your own globs.
+- **Worktree-aware** — keeps branches checked out in another worktree and tells
+  you how to release them.
+- **Restorable** — prints the commit id of each deleted branch.
+- **Remote-tracking cleanup** — optionally prunes stale remote-tracking refs.
 
 ## Installation
 
-### From source
+With Go 1.26.1 or later:
 
 ```bash
 go install github.com/bsene/cleanup-git-branch/cmd/cleanup-git-branch@latest
 ```
 
-### Build locally
+Or download a binary for Linux, macOS, or Windows from the
+[latest release](https://github.com/bsene/cleanup-git-branch/releases/latest).
+See [verifying a download](docs/usage.md#verify-a-downloaded-binary).
 
-```bash
-git clone https://github.com/bsene/cleanup-git-branch.git
-cd cleanup-git-branch
-make install
-```
+> **Upgrade to 1.2.0 or later.** 1.0.0 also selects unmerged branches unless you
+> pass `--merged`; that flag no longer exists, because merged-only is now the
+> default. Builds made from source between 1.0.0 and 1.2.0 could mistake an
+> unmerged branch for a squash-merged one, and delete it with `--yes`.
 
 ## Usage
 
-Run from inside a Git repository:
+Run it from the branch you merge into, usually `main`: the base branch defaults
+to the one currently checked out.
 
 ```bash
-# Preview stale branches (default: older than 30 days, excludes main/master/develop/release/*)
+# Preview merged branches older than 30 days
 cleanup-git-branch
 
-# Actually delete the listed branches
+# Delete them
 cleanup-git-branch --yes
 
-# Use a 60-day threshold
-cleanup-git-branch --age-days 60
+# Include recent branches
+cleanup-git-branch --age-days 0
 
-# Only delete branches already merged into the current branch
-cleanup-git-branch
-
-# Use a different base branch
+# Check against another base branch
 cleanup-git-branch --base origin/main
 
-# Protect additional patterns
-cleanup-git-branch --exclude "main,master,hotfix/*"
+# Protect more branches, in addition to the defaults
+cleanup-git-branch --exclude "hotfix/*,wip-*"
 
-# Delete local branches and prune remote-tracking refs
+# Also prune remote-tracking refs
 cleanup-git-branch --yes --prune-remotes
 ```
 
@@ -73,25 +82,20 @@ cleanup-git-branch --yes --prune-remotes
 
 ## Safety notes
 
-- The tool never deletes the currently checked-out branch or the base
-  branch.
-- `--yes` is required to perform actual deletions.
-- Only branches merged into the base branch are deleted. Unmerged branches are
-  always kept, so unmerged work is never lost.
-- "Merged" is always checked against the base branch, not the upstream, so a
-  branch merged locally is cleaned up even if you have not pushed it yet.
-- A merged branch that is checked out in another worktree is reported as
-  `skipped`, with the `git worktree remove` command to run. That command refuses
-  to run if the worktree has modified or untracked files, so check them first.
-- Each deleted branch is listed with its commit id. To restore it:
-  `git branch <name> <id>`.
-- Remote branches are never deleted. `--prune-remotes` only removes local refs
-  to branches that no longer exist on the remote.
+- Unmerged branches, the current branch, and the base branch are never deleted.
+- "Merged" is checked against the base branch, not the upstream, so a branch
+  merged locally is cleaned up even if you have not pushed it yet.
+- Worktrees are never removed. The suggested `git worktree remove` command
+  refuses to run if modified or untracked files remain.
+- Branches on the remote are never deleted. `--prune-remotes` only removes local
+  refs to branches that no longer exist there.
+- To undo a deletion: `git branch <name> <commit id>`.
 
 ## Documentation
 
-See the [`docs/usage.md`](docs/usage.md) file for more detailed examples and
-development notes.
+The [usage guide](https://bsene.github.io/cleanup-git-branch/)
+([source](docs/usage.md)) covers filtering rules, limits, and troubleshooting.
+Changes are listed in the [changelog](CHANGELOG.md).
 
 ## License
 
