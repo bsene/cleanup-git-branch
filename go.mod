@@ -1,4 +1,4 @@
-module github.com/bsene/cleanup-git-branch
+module github.com/bsene/cleanup-git-branch/v2
 
 go 1.26.1
 

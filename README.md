@@ -30,8 +30,10 @@ feature/wt      skipped                last commit 2026-07-12, merged; in use, r
 With Go 1.26.1 or later:
 
 ```bash
-go install github.com/bsene/cleanup-git-branch/cmd/cleanup-git-branch@latest
+go install github.com/bsene/cleanup-git-branch/v2/cmd/cleanup-git-branch@latest
 ```
+
+The `/v2` is required: without it, Go keeps installing 1.2.0.
 
 Or download a binary for Linux, macOS, or Windows from the
 [latest release](https://github.com/bsene/cleanup-git-branch/releases/latest).

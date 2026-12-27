@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bsene/cleanup-git-branch/internal/config"
-	"github.com/bsene/cleanup-git-branch/internal/git"
+	"github.com/bsene/cleanup-git-branch/v2/internal/config"
+	"github.com/bsene/cleanup-git-branch/v2/internal/git"
 )
 
 // GitClient abstracts the git operations the cleaner needs.

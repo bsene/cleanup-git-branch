@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bsene/cleanup-git-branch/internal/config"
-	"github.com/bsene/cleanup-git-branch/internal/git"
+	"github.com/bsene/cleanup-git-branch/v2/internal/config"
+	"github.com/bsene/cleanup-git-branch/v2/internal/git"
 )
 
 // runGit runs a git command in dir, failing the test on error.

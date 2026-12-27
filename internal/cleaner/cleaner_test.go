@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bsene/cleanup-git-branch/internal/config"
-	"github.com/bsene/cleanup-git-branch/internal/git"
+	"github.com/bsene/cleanup-git-branch/v2/internal/config"
+	"github.com/bsene/cleanup-git-branch/v2/internal/git"
 )
 
 type stubClient struct {

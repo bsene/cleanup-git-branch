@@ -12,9 +12,9 @@ import (
 
 	"github.com/spf13/pflag"
 
-	"github.com/bsene/cleanup-git-branch/internal/cleaner"
-	"github.com/bsene/cleanup-git-branch/internal/config"
-	"github.com/bsene/cleanup-git-branch/internal/git"
+	"github.com/bsene/cleanup-git-branch/v2/internal/cleaner"
+	"github.com/bsene/cleanup-git-branch/v2/internal/config"
+	"github.com/bsene/cleanup-git-branch/v2/internal/git"
 )
 
 func main() {
