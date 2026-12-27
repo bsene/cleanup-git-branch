@@ -1,5 +1,6 @@
-## [Unreleased]
+## [2.0.0] - 2026-12-27
 ### Changed
+- **breaking:** install with `go install github.com/bsene/cleanup-git-branch/v2/cmd/cleanup-git-branch@latest`; the path without `/v2` stays on 1.2.0
 - **breaking:** reject `--age-days` values below 3; use `git branch -d` for newer branches
 ### Added
 - `--worktrees` (`-w`) removes the unused worktrees of merged branches; worktrees that are recent, locked, or hold unsaved or ignored files are kept
