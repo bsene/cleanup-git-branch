@@ -44,8 +44,10 @@ This was a dry run. Pass --yes to delete the 1 branch(es) marked "would delete".
 ### Preview recent branches too
 
 ```bash
-cleanup-git-branch --age-days 0 --verbose
+cleanup-git-branch --age-days 3 --verbose
 ```
+
+3 is the lowest value accepted, so branches with newer commits are always kept.
 
 `--verbose` appends the short commit id of each candidate.
 
@@ -54,9 +56,12 @@ cleanup-git-branch --age-days 0 --verbose
 ```bash
 git switch main
 git merge --no-ff feature/login
-cleanup-git-branch --age-days 0        # preview
-cleanup-git-branch --age-days 0 --yes
+# once the last commit on feature/login is at least 3 days old:
+cleanup-git-branch --age-days 3        # preview
+cleanup-git-branch --age-days 3 --yes
 ```
+
+To delete the branch sooner, use `git branch -d feature/login`.
 
 You do not need to push first: merge status is checked against the base branch,
 not against the branch's upstream.
@@ -148,13 +153,14 @@ the base branch.
   not guess. Delete it with `git branch -D <name>` after checking.
 - A new branch without its own commits counts as merged. The default 30-day age
   protects it while its starting commit is recent; be careful with
-  `--age-days 0`.
+  lower `--age-days` values.
 
 ## Troubleshooting
 
 | Symptom                                  | Cause and fix                                                              |
 |------------------------------------------|----------------------------------------------------------------------------|
-| `No stale branches found.`               | Branches may be too recent: try `--age-days 0`. Check that you are on the branch you merge into, or pass `--base` |
+| `No stale branches found.`               | Branches may be too recent: try `--age-days 3`, the minimum. Check that you are on the branch you merge into, or pass `--base` |
+| `age-days must be >= 3`                  | Values below 3 are rejected: use `git branch -d <name>` for newer branches |
 | `invalid base branch "HEAD"`             | HEAD is detached, so there is no current branch: pass `--base main`        |
 | `malformed object name`                  | The `--base` branch does not exist locally: check its name or run `git fetch` |
 | `invalid exclude pattern`                | A glob is malformed, for example an unclosed `[`                           |

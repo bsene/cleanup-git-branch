@@ -1,4 +1,6 @@
 ## [Unreleased]
+### Changed
+- **breaking:** reject `--age-days` values below 3; use `git branch -d` for newer branches
 ### Fixed
 - stop suggesting `git worktree remove` for a branch checked out in the main worktree, which Git cannot remove
 

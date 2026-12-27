@@ -19,6 +19,9 @@ type Config struct {
 	Verbose       bool
 }
 
+// minAgeDays is the lowest accepted --age-days, so recent work is never selected.
+const minAgeDays = 3
+
 // Default protected branch patterns.
 var defaultExcludes = []string{"main", "master", "develop", "release/*"}
 
@@ -31,7 +34,7 @@ func Parse(args []string) (*Config, error) {
 
 	cfg := &Config{}
 	fs.BoolVarP(&cfg.Yes, "yes", "y", false, "Actually delete branches (default: dry-run)")
-	fs.IntVarP(&cfg.AgeDays, "age-days", "a", 30, "Minimum age in days for a branch to be considered stale")
+	fs.IntVarP(&cfg.AgeDays, "age-days", "a", 30, "Minimum age in days for a branch to be considered stale, at least 3")
 	fs.StringVarP(&cfg.Base, "base", "b", "", "Base branch to check merge status against (default: current branch)")
 	fs.StringSliceVarP(&cfg.Exclude, "exclude", "e", defaultExcludes, "Glob patterns protecting branches from deletion")
 	fs.BoolVarP(&cfg.PruneRemotes, "prune-remotes", "p", false, "Prune remote-tracking refs after local cleanup")
@@ -50,8 +53,8 @@ func Parse(args []string) (*Config, error) {
 		return nil, err
 	}
 
-	if cfg.AgeDays < 0 {
-		return nil, fmt.Errorf("age-days must be >= 0")
+	if cfg.AgeDays < minAgeDays {
+		return nil, fmt.Errorf("age-days must be >= %d", minAgeDays)
 	}
 
 	// Merge default protected branches with user patterns so that passing

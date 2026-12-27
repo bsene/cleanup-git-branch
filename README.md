@@ -54,8 +54,8 @@ cleanup-git-branch
 # Delete them
 cleanup-git-branch --yes
 
-# Include recent branches
-cleanup-git-branch --age-days 0
+# Include more recent branches (3 days is the minimum)
+cleanup-git-branch --age-days 3
 
 # Check against another base branch
 cleanup-git-branch --base origin/main
@@ -71,7 +71,7 @@ cleanup-git-branch --yes --prune-remotes
 
 ```
 -y, --yes              Actually delete branches (default: dry-run)
--a, --age-days int     Minimum age in days for a branch to be considered stale (default 30)
+-a, --age-days int     Minimum age in days for a branch to be considered stale, at least 3 (default 30)
 -b, --base string      Base branch to check merge status against (default: current branch)
 -e, --exclude strings  Glob patterns protecting branches from deletion
                        (default [main,master,develop,release/*])

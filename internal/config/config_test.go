@@ -23,20 +23,22 @@ func TestParseFlags(t *testing.T) {
 	}
 }
 
-func TestParseNegativeAge(t *testing.T) {
-	_, err := Parse([]string{"--age-days", "-1"})
-	if err == nil {
-		t.Fatal("expected error for negative age-days")
+func TestParseAgeBelowMinimum(t *testing.T) {
+	for _, age := range []string{"-1", "0", "2"} {
+		_, err := Parse([]string{"--age-days", age})
+		if err == nil || err.Error() != "age-days must be >= 3" {
+			t.Errorf("--age-days %s: unexpected error %v", age, err)
+		}
 	}
 }
 
-func TestParseAgeZeroAllowed(t *testing.T) {
-	cfg, err := Parse([]string{"--age-days", "0"})
+func TestParseAgeMinimumAllowed(t *testing.T) {
+	cfg, err := Parse([]string{"--age-days", "3"})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if cfg.AgeDays != 0 {
-		t.Errorf("expected age-days 0, got %d", cfg.AgeDays)
+	if cfg.AgeDays != 3 {
+		t.Errorf("expected age-days 3, got %d", cfg.AgeDays)
 	}
 }
 

@@ -26,6 +26,8 @@ cd "$worktree"
 git config user.email "smoke@example.com"
 git config user.name "Smoke Test"
 git config commit.gpgSign false
+# Backdate the commits: the tool never selects branches less than 3 days old.
+export GIT_AUTHOR_DATE="2020-01-01T00:00:00Z" GIT_COMMITTER_DATE="2020-01-01T00:00:00Z"
 
 # Initial commit on dummy-base.
 echo "initial" > file.txt
