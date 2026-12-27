@@ -1,3 +1,7 @@
+## [Unreleased]
+### Fixed
+- stop suggesting `git worktree remove` for a branch checked out in the main worktree, which Git cannot remove
+
 ## [1.2.0] - 2026-12-25
 ### Fixed
 - never report unmerged branches as squash-merged; `--yes` could delete unmerged work when run from a subdirectory, or when the branch touched a non-ASCII file name or a renamed file

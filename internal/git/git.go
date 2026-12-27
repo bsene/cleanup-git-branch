@@ -19,6 +19,7 @@ type Branch struct {
 	Current      bool
 	SquashMerged bool
 	Worktree     string // path of the worktree that has the branch checked out, if any
+	MainWorktree bool   // whether Worktree is the main worktree, which git cannot remove
 }
 
 // Runner abstracts running git commands so tests can stub it out.
@@ -76,6 +77,11 @@ func (c *Client) ListBranches(base string) ([]Branch, error) {
 		return nil, err
 	}
 
+	mainWorktree, err := c.mainWorktree()
+	if err != nil {
+		return nil, err
+	}
+
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	branches := make([]Branch, 0, len(lines))
 	for _, line := range lines {
@@ -121,10 +127,22 @@ func (c *Client) ListBranches(base string) ([]Branch, error) {
 			Current:      current,
 			SquashMerged: squashMerged,
 			Worktree:     parts[4],
+			MainWorktree: parts[4] == mainWorktree,
 		})
 	}
 
 	return branches, nil
+}
+
+// mainWorktree returns the path of the main worktree, which git always lists
+// first.
+func (c *Client) mainWorktree() (string, error) {
+	out, err := c.Runner.Run("worktree", "list", "--porcelain")
+	if err != nil {
+		return "", err
+	}
+	first, _, _ := strings.Cut(out, "\n")
+	return strings.TrimPrefix(first, "worktree "), nil
 }
 
 // validateRefName checks that ref looks like a valid branch/ref name.

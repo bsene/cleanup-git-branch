@@ -128,6 +128,9 @@ cleanup-git-branch --yes
 `git worktree remove` refuses to run if modified or untracked files remain.
 Ignored files are deleted with the worktree.
 
+The main worktree cannot be removed. If it is the one using the branch, switch
+it to another branch instead.
+
 ### Restore a deleted branch
 
 ```bash

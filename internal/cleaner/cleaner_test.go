@@ -298,6 +298,7 @@ func TestRun_Reason(t *testing.T) {
 		{"merged", git.Branch{Merged: true}, ", merged", true},
 		{"squash-merged", git.Branch{Merged: true, SquashMerged: true}, ", squash-merged", true},
 		{"in a worktree", git.Branch{Merged: true, Worktree: "/tmp/a b"}, `, merged; in use, run: git worktree remove "/tmp/a b"`, false},
+		{"in the main worktree", git.Branch{Merged: true, Worktree: "/tmp/a b", MainWorktree: true}, `, merged; in use by the main worktree "/tmp/a b", switch it to another branch first`, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

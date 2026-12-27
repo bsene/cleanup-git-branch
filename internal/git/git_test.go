@@ -64,6 +64,8 @@ func (s *stubRunner) Run(args ...string) (string, error) {
 			return "", nil
 		}
 		return strings.Join(s.filesChanged[branch], "\x00") + "\x00", nil
+	case "worktree":
+		return "worktree /repo\n", s.errOn["worktree"]
 	case "rev-parse":
 		if e, ok := s.errOn["rev-parse"]; ok {
 			return "", e
@@ -250,5 +252,13 @@ func TestListBranchesUnrelatedBranch(t *testing.T) {
 	}
 	if len(branches) != 2 || branches[1].Merged {
 		t.Fatalf("expected unrelated branch to be kept as unmerged, got %+v", branches)
+	}
+}
+
+func TestListBranchesWorktreeListError(t *testing.T) {
+	stub := &stubRunner{errOn: map[string]error{"worktree": errors.New("worktree failed")}}
+	c := &Client{Runner: stub}
+	if _, err := c.ListBranches("main"); err == nil {
+		t.Fatal("expected error when worktree list fails")
 	}
 }

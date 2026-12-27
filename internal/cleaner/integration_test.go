@@ -234,3 +234,27 @@ func TestRun_Integration_WorktreeSkipped(t *testing.T) {
 		t.Errorf("uncommitted file should be untouched: %v", err)
 	}
 }
+
+// TestRun_Integration_MainWorktreeSkipped runs from a linked worktree while the
+// main one holds a merged branch. Git cannot remove the main worktree, so the
+// reason must not suggest it.
+func TestRun_Integration_MainWorktreeSkipped(t *testing.T) {
+	dir := newRepo(t)
+	branchWithFile(t, dir, "feature", "one.txt")
+	runGit(t, dir, "merge", "-q", "--no-ff", "feature", "-m", "merge")
+	runGit(t, dir, "switch", "-q", "feature")
+	wt := filepath.Join(t.TempDir(), "wt")
+	runGit(t, dir, "worktree", "add", "-q", wt, "main")
+	t.Chdir(wt)
+
+	results, err := NewCleaner(git.NewClient()).Run(&config.Config{Yes: true, Exclude: []string{"main"}})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(results) != 1 || !results[0].Skipped() {
+		t.Fatalf("expected one skipped result, got %+v", results)
+	}
+	if reason := results[0].Reason; strings.Contains(reason, "git worktree remove") || !strings.Contains(reason, "main worktree") {
+		t.Errorf("reason should name the main worktree without suggesting its removal, got %q", reason)
+	}
+}

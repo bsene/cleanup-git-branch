@@ -95,7 +95,9 @@ func (c *Cleaner) Run(cfg *config.Config) ([]Result, error) {
 			Branch: b,
 			Reason: fmt.Sprintf("last commit %s, %s", b.LastCommit.Format("2006-01-02"), how),
 		}
-		if res.Skipped() {
+		if b.MainWorktree {
+			res.Reason += fmt.Sprintf("; in use by the main worktree %q, switch it to another branch first", b.Worktree)
+		} else if res.Skipped() {
 			// The worktree may hold uncommitted work. "git worktree remove"
 			// refuses to run in that case, so it is safe to suggest.
 			res.Reason += fmt.Sprintf("; in use, run: git worktree remove %q", b.Worktree)
