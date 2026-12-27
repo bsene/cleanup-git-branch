@@ -63,6 +63,10 @@ cleanup-git-branch --base origin/main
 # Protect more branches, in addition to the defaults
 cleanup-git-branch --exclude "hotfix/*,wip-*"
 
+# Also remove the unused worktrees of merged branches
+cleanup-git-branch --worktrees        # preview
+cleanup-git-branch --worktrees --yes
+
 # Also prune remote-tracking refs
 cleanup-git-branch --yes --prune-remotes
 ```
@@ -75,6 +79,7 @@ cleanup-git-branch --yes --prune-remotes
 -b, --base string      Base branch to check merge status against (default: current branch)
 -e, --exclude strings  Glob patterns protecting branches from deletion
                        (default [main,master,develop,release/*])
+-w, --worktrees        Also remove unused worktrees of the selected branches
 -p, --prune-remotes    Prune remote-tracking refs after local cleanup
 -v, --verbose          Show per-branch details
 -h, --help             Help
@@ -85,8 +90,9 @@ cleanup-git-branch --yes --prune-remotes
 - Unmerged branches, the current branch, and the base branch are never deleted.
 - "Merged" is checked against the base branch, not the upstream, so a branch
   merged locally is cleaned up even if you have not pushed it yet.
-- Worktrees are never removed. The suggested `git worktree remove` command
-  refuses to run if modified or untracked files remain.
+- Worktrees are only removed with `--worktrees`, and never when they are recent,
+  locked, or hold modified, untracked or ignored files. The main worktree and
+  the current one are always kept.
 - Branches on the remote are never deleted. `--prune-remotes` only removes local
   refs to branches that no longer exist there.
 - To undo a deletion: `git branch <name> <commit id>`.

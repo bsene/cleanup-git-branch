@@ -75,6 +75,27 @@ cleanup-git-branch --base origin/main
 
 The base branch does not need to be checked out.
 
+### Remove unused worktrees
+
+```bash
+cleanup-git-branch --worktrees         # preview
+cleanup-git-branch --worktrees --yes
+```
+
+This removes the worktree of each selected branch, then the branch. A worktree
+is kept, with its branch, when it:
+
+- was created less than `--age-days` days ago;
+- is locked, or has initialised submodules;
+- holds modified, untracked or ignored files (`.env`, `node_modules`, ...);
+- holds files hidden from `git status` by `--skip-worktree` or
+  `--assume-unchanged`;
+- is the main worktree, or the one you are in.
+
+If its folder was already deleted by hand, only Git's record of it is removed,
+unless it is locked. Worktrees with a detached HEAD have no branch and are never
+selected.
+
 ### Prune remote-tracking refs
 
 ```bash
@@ -116,13 +137,14 @@ A branch is selected only when all of the following are true:
 |-------------------------|----------------------------------------------------------|
 | `would delete`          | Dry run: `--yes` would delete this branch                |
 | `deleted (was 81e724c)` | Deleted; the commit id lets you restore it               |
-| `skipped`               | Merged, but checked out in another worktree, so kept     |
+| `skipped`               | Merged, but kept because a worktree is using it          |
 | `failed`                | Git refused the deletion; the error is on the same line  |
 
 ### Skipped branches
 
-Git cannot delete a branch that a worktree is using. The branch's commits are
-merged, but the worktree may still hold uncommitted files, so check it first:
+Git cannot delete a branch that a worktree is using. Pass `--worktrees` to remove
+unused worktrees too, or release one yourself. The branch's commits are merged,
+but the worktree may still hold uncommitted files, so check it first:
 
 ```bash
 git -C /path/to/wt status

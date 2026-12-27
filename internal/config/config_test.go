@@ -42,6 +42,21 @@ func TestParseAgeMinimumAllowed(t *testing.T) {
 	}
 }
 
+func TestParseWorktrees(t *testing.T) {
+	for _, tt := range []struct {
+		args []string
+		want bool
+	}{{nil, false}, {[]string{"--yes"}, false}, {[]string{"--worktrees"}, true}, {[]string{"-w"}, true}} {
+		cfg, err := Parse(tt.args)
+		if err != nil {
+			t.Fatalf("%v: unexpected error: %v", tt.args, err)
+		}
+		if cfg.Worktrees != tt.want {
+			t.Errorf("%v: Worktrees = %v, want %v", tt.args, cfg.Worktrees, tt.want)
+		}
+	}
+}
+
 func TestParseDefaultExcludes(t *testing.T) {
 	cfg, err := Parse([]string{})
 	if err != nil {

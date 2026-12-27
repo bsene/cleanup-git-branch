@@ -221,7 +221,7 @@ func TestRun_Integration_WorktreeSkipped(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(results) != 1 || !results[0].Skipped() || results[0].Deleted {
+	if len(results) != 1 || !results[0].Skipped || results[0].Deleted {
 		t.Fatalf("expected one skipped result, got %+v", results)
 	}
 	if !strings.Contains(results[0].Reason, "git worktree remove") {
@@ -251,7 +251,7 @@ func TestRun_Integration_MainWorktreeSkipped(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if len(results) != 1 || !results[0].Skipped() {
+	if len(results) != 1 || !results[0].Skipped {
 		t.Fatalf("expected one skipped result, got %+v", results)
 	}
 	if reason := results[0].Reason; strings.Contains(reason, "git worktree remove") || !strings.Contains(reason, "main worktree") {

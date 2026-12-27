@@ -18,6 +18,8 @@ type GitClient interface {
 	CurrentBranch() (string, error)
 	ListBranches(base string) ([]git.Branch, error)
 	DeleteBranch(name string) error
+	InspectWorktree(path string) (git.Worktree, error)
+	RemoveWorktree(path string) error
 	PruneRemotes() error
 }
 
@@ -25,13 +27,10 @@ type GitClient interface {
 type Result struct {
 	Branch  git.Branch
 	Reason  string
+	Skipped bool // kept because a worktree that stays has it checked out
 	Deleted bool
 	Error   error
 }
-
-// Skipped reports whether the branch was left alone because another worktree
-// has it checked out.
-func (r Result) Skipped() bool { return r.Branch.Worktree != "" }
 
 // Cleaner orchestrates branch scanning, filtering, and deletion.
 type Cleaner struct {
@@ -96,17 +95,17 @@ func (c *Cleaner) Run(cfg *config.Config) ([]Result, error) {
 			Reason: fmt.Sprintf("last commit %s, %s", b.LastCommit.Format("2006-01-02"), how),
 		}
 		if b.MainWorktree {
+			res.Skipped = true
 			res.Reason += fmt.Sprintf("; in use by the main worktree %q, switch it to another branch first", b.Worktree)
-		} else if res.Skipped() {
+		} else if b.Worktree != "" && !cfg.Worktrees {
+			res.Skipped = true
 			// The worktree may hold uncommitted work. "git worktree remove"
 			// refuses to run in that case, so it is safe to suggest.
 			res.Reason += fmt.Sprintf("; in use, run: git worktree remove %q", b.Worktree)
-		} else if cfg.Yes {
-			if err := c.Client.DeleteBranch(b.Name); err != nil {
-				res.Error = err
-				errs = append(errs, fmt.Sprintf("%s: %v", b.Name, err))
-			} else {
-				res.Deleted = true
+		} else {
+			c.clean(&res, cfg.Yes, cutoff)
+			if res.Error != nil {
+				errs = append(errs, fmt.Sprintf("%s: %v", b.Name, res.Error))
 			}
 		}
 		results = append(results, res)
@@ -122,6 +121,75 @@ func (c *Cleaner) Run(cfg *config.Config) ([]Result, error) {
 		return results, fmt.Errorf("cleanup completed with errors: %s", strings.Join(errs, "; "))
 	}
 	return results, nil
+}
+
+// clean deletes the branch of res, after removing the worktree that uses it, if
+// any. Without yes it only records what would happen.
+func (c *Cleaner) clean(res *Result, yes bool, cutoff time.Time) {
+	b := res.Branch
+	if b.Worktree != "" {
+		wt, err := c.Client.InspectWorktree(b.Worktree)
+		if err != nil {
+			res.Error = err
+			return
+		}
+		if why := keepReason(wt, cutoff); why != "" {
+			res.Skipped = true
+			res.Reason += fmt.Sprintf("; worktree %q %s", b.Worktree, why)
+			return
+		}
+		res.Reason += fmt.Sprintf("; also removes worktree %q", b.Worktree)
+	}
+	if !yes {
+		return
+	}
+	if b.Worktree != "" {
+		if err := c.Client.RemoveWorktree(b.Worktree); err != nil {
+			res.Error = err
+			return
+		}
+	}
+	if err := c.Client.DeleteBranch(b.Name); err != nil {
+		if b.Worktree != "" {
+			err = fmt.Errorf("worktree %q was removed, but not its branch: %w", b.Worktree, err)
+		}
+		res.Error = err
+		return
+	}
+	res.Deleted = true
+}
+
+// keepReason says why a worktree must be kept, or returns "" if it is unused.
+// Plain ifs, because mutation testing skips the conditions of a switch.
+func keepReason(wt git.Worktree, cutoff time.Time) string {
+	if wt.Locked {
+		return "is locked"
+	}
+	if wt.Created.After(cutoff) {
+		return "was created " + wt.Created.Format("2006-01-02")
+	}
+	if wt.Submodules {
+		return "has submodules"
+	}
+	if len(wt.Changed) > 0 {
+		return "has uncommitted files: " + firstNames(wt.Changed)
+	}
+	if len(wt.Hidden) > 0 {
+		return "has files hidden from git status: " + firstNames(wt.Hidden)
+	}
+	if len(wt.Ignored) > 0 {
+		return "has ignored files: " + firstNames(wt.Ignored)
+	}
+	return ""
+}
+
+// firstNames joins up to three names and counts the others.
+func firstNames(names []string) string {
+	const limit = 3
+	if len(names) <= limit {
+		return strings.Join(names, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(names[:limit], ", "), len(names)-limit)
 }
 
 // isProtected reports whether a branch name matches any of the exclude glob

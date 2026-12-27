@@ -16,6 +16,7 @@ type Config struct {
 	Base          string
 	Exclude       []string
 	PruneRemotes  bool
+	Worktrees     bool
 	Verbose       bool
 }
 
@@ -37,6 +38,7 @@ func Parse(args []string) (*Config, error) {
 	fs.IntVarP(&cfg.AgeDays, "age-days", "a", 30, "Minimum age in days for a branch to be considered stale, at least 3")
 	fs.StringVarP(&cfg.Base, "base", "b", "", "Base branch to check merge status against (default: current branch)")
 	fs.StringSliceVarP(&cfg.Exclude, "exclude", "e", defaultExcludes, "Glob patterns protecting branches from deletion")
+	fs.BoolVarP(&cfg.Worktrees, "worktrees", "w", false, "Also remove unused worktrees of the selected branches")
 	fs.BoolVarP(&cfg.PruneRemotes, "prune-remotes", "p", false, "Prune remote-tracking refs after local cleanup")
 	fs.BoolVarP(&cfg.Verbose, "verbose", "v", false, "Show per-branch details")
 

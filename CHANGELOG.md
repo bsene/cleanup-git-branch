@@ -1,6 +1,8 @@
 ## [Unreleased]
 ### Changed
 - **breaking:** reject `--age-days` values below 3; use `git branch -d` for newer branches
+### Added
+- `--worktrees` (`-w`) removes the unused worktrees of merged branches; worktrees that are recent, locked, or hold unsaved or ignored files are kept
 ### Fixed
 - stop suggesting `git worktree remove` for a branch checked out in the main worktree, which Git cannot remove
 

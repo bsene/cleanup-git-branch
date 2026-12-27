@@ -51,11 +51,16 @@ func run(args []string) error {
 	}
 
 	printResults(results, cfg.Verbose)
-	deletable := 0
+	deletable, removable := 0, false
 	for _, r := range results {
-		if !r.Skipped() {
+		if !r.Skipped {
 			deletable++
+		} else if !cfg.Worktrees && !r.Branch.MainWorktree {
+			removable = true
 		}
+	}
+	if removable {
+		fmt.Fprintln(os.Stderr, "\nPass --worktrees to also remove unused worktrees.")
 	}
 	if !cfg.Yes && deletable > 0 {
 		fmt.Fprintf(os.Stderr, "\nThis was a dry run. Pass --yes to delete the %d branch(es) marked \"would delete\".\n", deletable)
@@ -71,7 +76,7 @@ func printResults(results []cleaner.Result, verbose bool) {
 	for _, r := range results {
 		status := "would delete"
 		switch {
-		case r.Skipped():
+		case r.Skipped:
 			status = "skipped"
 		case r.Deleted:
 			// The commit id lets the user restore it: git branch <name> <id>.

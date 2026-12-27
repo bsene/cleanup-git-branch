@@ -20,6 +20,10 @@ type stubClient struct {
 	deleted       []string
 	pruned        bool
 	pruneErr      error
+	worktree      git.Worktree
+	inspectErr    error
+	removeErr     error
+	removed       []string
 }
 
 func (s *stubClient) IsGitRepo() bool { return s.isRepo }
@@ -35,6 +39,16 @@ func (s *stubClient) DeleteBranch(name string) error {
 		return err
 	}
 	s.deleted = append(s.deleted, name)
+	return nil
+}
+func (s *stubClient) InspectWorktree(path string) (git.Worktree, error) {
+	return s.worktree, s.inspectErr
+}
+func (s *stubClient) RemoveWorktree(path string) error {
+	if s.removeErr != nil {
+		return s.removeErr
+	}
+	s.removed = append(s.removed, path)
 	return nil
 }
 func (s *stubClient) PruneRemotes() error {
